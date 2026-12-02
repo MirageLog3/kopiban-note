@@ -705,7 +705,7 @@ const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scrBy(a,b){const s=scrEl()||window;if(typeof a==='object'){if(RM()&&a.behavior)a={...a,behavior:'auto'};s.scrollBy(a)}else s.scrollBy(a,b)}
 function scrTo0(){const s=scrEl();if(s)s.scrollTop=0;else window.scrollTo(0,0)}
 const scrY=()=>{const s=scrEl();return s?s.scrollTop:scrollY};
-const APP_VER='11/9 1:58';
+const APP_VER='12/3 3:51';
 function save(){if(DEMO)return;histTrack();clearTimeout(saveT);saveT=setTimeout(()=>idb('kv','readwrite',s=>s.put(S,'state')),250);syncSoon();feedSoon()}
 /* ---------- Googleドライブで同期 ----------
    ログインした人のドライブに「kopiban-note-sync.json」を1つ作って、開いたときに新しいほうを取ってきて、変えたら数秒後に保存する。
@@ -1294,7 +1294,7 @@ function viewSong(){
   ${s.draft&&(S.bands.find(x=>x.id===s.bandId)||{}).feed?`<div class="card feednew"><b>下書き</b><p class="note" style="margin:4px 0 8px">この曲はまだメンバーに送っていません。書き終わったら「メンバーに送る」を押してください。</p><div class="hstack"><span class="spacer"></span><button class="primary" data-act="smDraft" data-v="0">メンバーに送る</button></div></div>`:''}
   ${FEEDNEW[s.id]?`<div class="card feednew"><b>この曲の新しい版が届いています</b><p class="note" style="margin:4px 0 8px">${(()=>{const o=ownerName(S.bands.find(x=>x.id===s.bandId));return o?'「'+esc(o)+'」さん':'招待してくれた人'})()}が、この曲を書き直しました。取り込むと、構成・コード・歌詞が新しい版になります(写真・録音・自分で書いたテキストメモは残ります)。</p><div class="hstack"><button class="ghost" data-act="feedKeep">今のままにする</button><span class="spacer"></span><button class="primary" data-act="feedTake">取り込む</button></div></div>`:''}
   <div class="hstack meta" id="songInfo">
-    <label>テンポ<input value="${esc(s.bpm)}" data-input="songField" data-k="bpm" placeholder="例 84"></label>
+    <label>テンポ<input value="${esc(s.bpm)}" data-input="songField" data-k="bpm" inputmode="decimal" placeholder="例 84"></label>
     <label>拍子<input value="${esc(s.meter)}" data-input="songField" data-k="meter" data-change="songMeter" placeholder="例 4/4"></label>
     <label>キー(調)<input value="${esc(s.key)}" data-input="songField" data-k="key" placeholder="例 Em"></label>
   </div>
@@ -1311,7 +1311,7 @@ function viewSong(){
   <div class="lyr-open hstack"><button class="foldbtn" data-act="lyrAllOpen">歌詞をまとめて入れる</button>${songHasLyr(s)?`<a href="#/lyrics/${s.id}"><button class="foldbtn">歌詞カード</button></a>`:''}</div>
   <div class="list cards">${s.blocks.map((b,i)=>{const ph=b.memos.filter(m=>m.kind==='photo').length,au=b.memos.filter(m=>m.kind==='audio').length,tx=b.memos.filter(m=>m.kind==='text').length;
     return `<div class="row" data-drag="blk" data-idx="${i}" data-bid="${b.id}"><span class="handle">⋮⋮</span><span class="cbar" style="background:${TYPES[b.type].color}"></span>
-    <a class="body" href="#/block/${s.id}/${b.id}"><div class="title">${esc(b.name)}</div><div class="sub">${b.bars.length}小節${b.meter?' ・ '+b.meter:''}${b.bpm?' ・ ♩'+esc(b.bpm):''}${(b.ramps||[]).length?' ・ '+rampLabel(b):''}${b.key?' ・ キー '+esc(b.key):''}${b.note?' ・ '+esc(b.note):''}</div>${b.tags.map(t=>tagHTML(t)).join('')}</a>
+    <a class="body" href="#/block/${s.id}/${b.id}"><div class="title">${esc(b.name)}</div><div class="sub">${b.bars.length}小節${shownMeter(b,s)?' ・ '+shownMeter(b,s):''}${b.bpm?' ・ ♩'+esc(b.bpm):''}${(b.ramps||[]).length?' ・ '+rampLabel(b):''}${b.key?' ・ キー '+esc(b.key):''}${b.note?' ・ '+esc(b.note):''}</div>${b.tags.map(t=>tagHTML(t)).join('')}</a>
     <span class="counts">${ph?IC('camera')+ph+' ':''}${au?IC('mic')+au+' ':''}${tx?IC('text')+tx:''}</span>
     ${songMedia(s)?timeBtns(b):''}
     <button class="ghost blkmore" data-act="blkMore" data-i="${i}" aria-label="ブロックのメニュー">${IC('more')}</button></div>`}).join('')||'<div class="empty">ブロックを追加してください</div>'}</div>
@@ -1321,6 +1321,8 @@ function viewSong(){
 /* ---------- metronome (ブロックごとのテンポ・拍子に合わせて鳴らす) ---------- */
 const MT={ctx:null,timer:null,raf:null,playing:false,songId:null,loop:null,pre:[],pass:null,preDur:0,i:0,start:0,vis:[]};
 const blockBpm=(b,s)=>+b.bpm||+s.bpm||120;
+// テンポは小数第2位まで扱う(120.5 など)
+const bpm2=x=>Math.round(x*100)/100;
 function barBeats(bl,bar,s){const m=normMeter(barMeter(bl,bar,s)||blockMeter(bl,s)).match(/^(\d+)\/(\d+)$/);return m?{n:+m[1],d:+m[2]}:{n:4,d:4}}
 // 刻み(曲ごとの設定): 拍の間に小さい音を足す。8分・8分ハネ(シャッフル/スウィング: 裏を3連の3つ目に置く)・3連・16分・16分ハネ(8分の中で同じようにハネる)。
 // 4分音符を1つの単位にして刻むので、2/2なら1拍の中に4分の音も入る。x/8の拍子(1拍が8分)では足さない
@@ -1465,7 +1467,7 @@ function mPaint(e,stopped,sub){
   mCell(e,sub);
   if(!e){if(st&&stopped)st.textContent='止めました';return}
   const bl=s&&s.blocks.find(b=>b.id===e.bid);
-  if(st)st.innerHTML=e.count?`<b>カウント ${e.beat}</b>`:`<b>${esc(bl?bl.name:'')}</b> ${e.bar+1}小節目 ・ ${e.beat}拍 <span class="sub">♩${Math.round(e.bpm||blockBpm(bl,s)*(S.prefs.mRate||1))}${MT.loop?' ・ 繰り返し中':''}</span>`;
+  if(st)st.innerHTML=e.count?`<b>カウント ${e.beat}</b>`:`<b>${esc(bl?bl.name:'')}</b> ${e.bar+1}小節目 ・ ${e.beat}拍 <span class="sub">♩${bpm2(e.bpm||blockBpm(bl,s)*(S.prefs.mRate||1))}${MT.loop?' ・ 繰り返し中':''}</span>`;
   if(!e.count){document.querySelectorAll('.row[data-bid]').forEach(r=>r.classList.toggle('mplaying',r.dataset.bid===e.bid));
     if(R.name==='block'&&R.b===e.bid){document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('mbar',b.id==='bar-'+e.bar));
       const key=e.bid+':'+e.bar;if(MT.lastKey!==key){MT.lastKey=key;if(!PLACE&&!HANDS)keepVisible($('#bar-'+e.bar))}}}}
@@ -1725,7 +1727,7 @@ function viewBlock(){
   <div class="blockhead panel" style="${UI('bset')?'':'display:none'}">
     <div class="brow b2"><label class="frow"><span>種類</span><select data-change="blockType">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}" ${k===bl.type?'selected':''}>${t.label}</option>`).join('')}</select></label>
     <label class="frow"><span>拍子</span><select data-change="blockMeter"><option value="">曲と同じ(${songMeterDefault(s)})</option>${[...COMMON_METERS,...(bl.meter&&!COMMON_METERS.includes(bl.meter)?[bl.meter]:[])].map(m=>`<option value="${m}" ${bl.meter===m?'selected':''}>${m}</option>`).join('')}<option value="__other">その他(入力)…</option></select></label></div>
-    <div class="brow b2"><label class="frow"><span>テンポ</span><input type="number" min="20" max="400" inputmode="numeric" value="${esc(bl.bpm||'')}" placeholder="${esc(s.bpm||'120')}" data-input="blockField" data-k="bpm"></label>
+    <div class="brow b2"><label class="frow"><span>テンポ</span><input type="number" min="20" max="400" step="any" inputmode="decimal" value="${esc(bl.bpm||'')}" placeholder="${esc(s.bpm||'120')}" data-input="blockField" data-k="bpm"></label>
     <label class="frow"><span>キー(調)</span><input value="${esc(bl.key||'')}" placeholder="${esc(s.key||'曲と同じ')}" data-input="blockField" data-k="key"></label></div>
   </div>
   <div class="toolrow">
@@ -1927,13 +1929,13 @@ window.addEventListener('hashchange',()=>{const r=route();if(PLACE&&!(r.name==='
    音源に合わせて鳴らす設定の曲は音源ごと、それ以外はメトロノームだけで鳴らす */
 let LOOPR=null,LOOPSEL=null,RAMPSEL=null,RPF=null;
 // テンポを変える範囲を決めたら、始まりと終わりのテンポを聞く。重なる範囲があれば置き換える
-function rampModal(bl,from,to,old){const s=curSong(),a0=old?old.a:Math.round(beatBpm(bl,from,0,4,s)),b0=old?old.b:'';
+function rampModal(bl,from,to,old){const s=curSong(),a0=old?old.a:bpm2(beatBpm(bl,from,0,4,s)),b0=old?old.b:'';
   RPF=(a,b)=>{bl.ramps=(bl.ramps||[]).filter(r=>r!==old&&(r.to<from||r.from>to));bl.ramps.push({from,to,a,b});MS.evKey='';save();render();toast(`${from+1}〜${to+1}小節で ♩${a}→${b} にしました`)};
   $('#overlay').innerHTML=`<div class="modal-bg" data-act="lbClose"></div><div class="modal nmodal">
   <div class="hstack"><b>${from+1}〜${to+1}小節でテンポをだんだん変える</b><span class="spacer"></span><button class="ghost" data-act="lbClose">✕</button></div>
   <p class="note" style="margin:6px 0 8px">メトロノームは、この範囲のあいだ1拍ごとに少しずつテンポを変えます。範囲のあとは、ブロックの終わりまで最後のテンポのままです。</p>
-  <div class="hstack" style="gap:10px;align-items:flex-end"><label class="sub" style="display:flex;flex-direction:column;gap:2px">始まり ♩<input id="rpA" type="number" inputmode="numeric" min="20" max="400" value="${a0}" style="width:90px"></label>
-  <span style="padding-bottom:8px">→</span><label class="sub" style="display:flex;flex-direction:column;gap:2px">終わり ♩<input id="rpB" type="number" inputmode="numeric" min="20" max="400" value="${b0}" style="width:90px" placeholder="例 120"></label></div>
+  <div class="hstack" style="gap:10px;align-items:flex-end"><label class="sub" style="display:flex;flex-direction:column;gap:2px">始まり ♩<input id="rpA" type="number" inputmode="decimal" step="any" min="20" max="400" value="${a0}" style="width:90px"></label>
+  <span style="padding-bottom:8px">→</span><label class="sub" style="display:flex;flex-direction:column;gap:2px">終わり ♩<input id="rpB" type="number" inputmode="decimal" step="any" min="20" max="400" value="${b0}" style="width:90px" placeholder="例 120"></label></div>
   <div class="hstack" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-act="rampOk">決める</button></div></div>`;
   const i=$('#rpB');if(i&&!b0)i.focus()}
 document.addEventListener('click',e=>{if(!RAMPSEL||R.name!=='block')return;const bar=e.target.closest&&e.target.closest('#grid .bar');if(!bar||e.target.closest('input,textarea'))return;
@@ -2011,6 +2013,10 @@ const songMeterDefault=s=>{const m=normMeter(s&&s.meter).split(/[,、\s]+/).find
 const blockMeter=(bl,s)=>bl.meter||songMeterDefault(s);
 // 1マスの長さ: 分母が16の拍子は16分音符、それ以外(2・4・8)は8分音符
 const slotUnit=m=>/\/16$/.test(normMeter(m||''))?'16分音符':'8分音符';
+// 前のブロックの終わりの拍子(ブロックの中で拍子が変わったまま終わることもあるので、最後の小節を見る)
+function prevEndMeter(s,bl){const p=s.blocks[s.blocks.indexOf(bl)-1];return p&&p.bars.length?barMeter(p,p.bars[p.bars.length-1],s):blockMeter(bl,s)}
+// 一覧や構成表に出す拍子: そのブロックで決めた拍子か、違う拍子から曲の拍子に戻った所
+const shownMeter=(bl,s)=>bl.meter||(prevEndMeter(s,bl)!==blockMeter(bl,s)?blockMeter(bl,s):'');
 const barMeter=(bl,bar,s)=>bar.m||(bar.n===meterSlots(blockMeter(bl,s))?blockMeter(bl,s):null);
 function resizeBar(bar,n){bar.cells=Array.from({length:n},(_,i)=>bar.cells[i]||'');bar.n=n}
 function barHTML(bl,bi){
@@ -2020,7 +2026,7 @@ function barHTML(bl,bi){
     // 長いコード名は後ろの空きマスまではみ出して表示(--sp = 使えるマス数)。それでも入らなければ fitCells で文字を小さくする
     let sp=1;if(c)while(i+sp<bar.n&&!bar.cells[i+sp])sp++;
     cells+=`<div class="cell ${c?'start':''} ${beat?'beat':''} ${i===0?'first':''} ${sel?'sel':''}" data-act="cell" data-bar="${bi}" data-slot="${i}">${c?`<span class="ct" style="--sp:${sp}">${esc(showC(c,bl))}</span>`:''}</div>`}
-  return `<div class="bar ${LOOPR&&LOOPR.bid===bl.id&&bi>=LOOPR.from&&bi<=LOOPR.to?'lr':''} ${LOOPSEL&&LOOPSEL.bid===bl.id&&bi===LOOPSEL.from?'lr':''}" id="bar-${bi}"><button class="bn" data-act="barMenu" data-bar="${bi}" title="この小節から再生・繰り返し・テンポや拍子の変更">${bi+1}${(()=>{const r=(bl.ramps||[]).find(r=>r.from===bi);return r?`<small>♩${r.a}→${r.b}</small>`:''})()}${bm!==blockMeter(bl,curSong())?`<small>${bm||bar.n+'マス'}</small>`:''}</button>
+  return `<div class="bar ${LOOPR&&LOOPR.bid===bl.id&&bi>=LOOPR.from&&bi<=LOOPR.to?'lr':''} ${LOOPSEL&&LOOPSEL.bid===bl.id&&bi===LOOPSEL.from?'lr':''}" id="bar-${bi}"><button class="bn" data-act="barMenu" data-bar="${bi}" title="この小節から再生・繰り返し・テンポや拍子の変更">${bi+1}${(()=>{const r=(bl.ramps||[]).find(r=>r.from===bi);return r?`<small>♩${r.a}→${r.b}</small>`:''})()}${bm!==blockMeter(bl,curSong())||bm!==(bi?barMeter(bl,bl.bars[bi-1],curSong()):prevEndMeter(curSong(),bl))?`<small>${bm||bar.n+'マス'}</small>`:''}</button>
   <div class="cells" style="grid-template-columns:repeat(${bar.n},1fr)">${cells}</div>
   <input class="lyric" data-input="lyric" data-bar="${bi}" value="${esc(bar.lyric)}" placeholder="歌詞"></div>`}
 function fitCells(){document.querySelectorAll('#grid .ct').forEach(el=>{el.style.fontSize='';if(!el.clientWidth||el.scrollWidth<=el.clientWidth+1)return;
@@ -2276,7 +2282,7 @@ function chordSheetHTML(s,withNotes,withPhotos,showBand){
     const texts=withNotes?b.memos.filter(m=>m.kind==='text'&&m.text).map(m=>`<div class="pnotes">${esc(m.text)}</div>`).join(''):'';
     const photos=withPhotos?b.memos.filter(m=>m.kind==='photo'):[];
     return `<div class="pblk"><div class="pblk-h"><span class="pc" style="background:${TYPES[b.type].color}"></span>${esc(b.name)}
-      <span class="ps">${b.bars.length}小節${b.meter?' ・ '+b.meter:''}${b.bpm?' ・ ♩'+esc(b.bpm):''}${(b.ramps||[]).length?' ・ '+rampLabel(b):''}${b.key?' ・ キー '+esc(b.key):''}${b.note&&withNotes?' ・ '+esc(b.note):''}</span>${b.tags.map(t=>tagHTML(t,'ptag')).join('')}</div>
+      <span class="ps">${b.bars.length}小節${shownMeter(b,s)?' ・ '+shownMeter(b,s):''}${b.bpm?' ・ ♩'+esc(b.bpm):''}${(b.ramps||[]).length?' ・ '+rampLabel(b):''}${b.key?' ・ キー '+esc(b.key):''}${b.note&&withNotes?' ・ '+esc(b.note):''}</span>${b.tags.map(t=>tagHTML(t,'ptag')).join('')}</div>
       ${loose}<div class="pgrid">${bars}</div>${texts}
       ${photos.length?`<div class="pphotos">${photos.map(m=>`<img data-blob="${m.blobId}" alt="">`).join('')}</div>`:''}</div>`}).join('');
   return `<div class="pv"><h1>${esc(s.title)}</h1><div class="pmeta">${songMeta(s)}${showBand&&band()?' ・ '+esc(band().name):''}</div>
@@ -2299,7 +2305,7 @@ function mapHTML(s,withNotes,withLyr){let pos=1;
     const memo=withNotes?b.memos.filter(m=>m.kind==='text'&&m.text).map(m=>esc(m.text)).join(' / '):'';
     return `<tr><td class="mi">${i+1}</td><td class="mc" style="background:${TYPES[b.type].color}"></td>
       <td class="mn">${esc(b.name)}</td><td class="mb"><b>${b.bars.length}</b><span>小節</span></td>
-      <td class="mx">${(b.meter||b.bpm||b.key||(b.ramps||[]).length)?`<div class="mnote">${[b.meter,b.bpm&&'♩'+esc(b.bpm),(b.ramps||[]).length&&rampLabel(b),b.key&&'キー '+esc(b.key)].filter(Boolean).join(' ')}</div>`:''}${b.note&&withNotes?`<div class="mnote">${esc(b.note)}</div>`:''}${b.tags.map(t=>tagHTML(t,'ptag')).join('')}${withLyr&&blockLyr(b).length?`<div class="mlyr">${blockLyr(b).map(({t:l})=>{if(withLyr!=='head')return esc(l);const [h,t]=lyrHead(l,3);return esc(h)+(t?'…':'')}).join(' / ')}</div>`:''}${memo?`<div class="mmemo">${memo}</div>`:''}</td>
+      <td class="mx">${(shownMeter(b,s)||b.bpm||b.key||(b.ramps||[]).length)?`<div class="mnote">${[shownMeter(b,s),b.bpm&&'♩'+esc(b.bpm),(b.ramps||[]).length&&rampLabel(b),b.key&&'キー '+esc(b.key)].filter(Boolean).join(' ')}</div>`:''}${b.note&&withNotes?`<div class="mnote">${esc(b.note)}</div>`:''}${b.tags.map(t=>tagHTML(t,'ptag')).join('')}${withLyr&&blockLyr(b).length?`<div class="mlyr">${blockLyr(b).map(({t:l})=>{if(withLyr!=='head')return esc(l);const [h,t]=lyrHead(l,3);return esc(h)+(t?'…':'')}).join(' / ')}</div>`:''}${memo?`<div class="mmemo">${memo}</div>`:''}</td>
       <td class="mp">${from}–${pos-1}</td></tr>`}).join('');
   return `<div class="pv map"><div class="mhead"><h1>${esc(s.title)}</h1><div class="pmeta">${songMeta(s)}</div></div>
     <div style="margin:10px 0 12px">${strip(s,true)}</div>
@@ -2799,6 +2805,7 @@ function wbrize(el){if(!el)return;el.classList.add('bunsetsu');if(!WBRIZE_ON)ret
 const WBRIZE_ON=false;
 /* ---------- お知らせ(更新情報) ---------- 新しいものを上に足していく */
 const NEWS=[
+  {d:'2026-12-03',items:['テンポを120.5のような小数でも入れられるように','違う拍子から元の拍子に戻るところに、戻った拍子を出すように']},
   {d:'2026-11-09',items:['コピーしたコードを、半音いくつ分か移調して貼り付けられるように','PCでコード入力のキーボードを開いたとき、入力中の小節がキーボードに隠れないように','招待しているバンドで作った曲は「下書き」になり、「メンバーに送る」を押すまでメンバーに届かないように','招待で届いた曲は、自分で書き込んでいなければ、招待した人が直した版に自動で入れ替わるように']},
   {d:'2026-10-26',items:['招待しているバンド・参加しているバンドの画面に、メンバーの表示名が並ぶように','Googleドライブとやりとりできなかったとき(403)に、理由と直し方を出すように','招待で参加したバンドでは、スタジオや本番の予定、出るイベントと曲順も自動で届くように(自分で足した予定はそのまま)','「バンドごと共有」を受け取ったとき、スタジオの予定が入らないことがあったのを修正','☰ メニューに「不具合を報告」を追加。スクショを付けて、作者に直接送れます','招待リンクをスマホのブラウザで開いたとき、招待コードをコピーしてアプリに持っていけるように。「招待・共有を受け取る」に「貼り付け」ボタン','印刷・PDFの「メモ」のチェックを外すと、ブロックのメモの一言も載らないように','iPhone・iPadのアプリで「PDFに保存」を押しても何も起きなかったのを修正。共有の画面から「ファイルに保存」や「プリント」を選べます','印刷・PDFの画面のチェックボックスの並びを整理','ほかのアプリから戻ったとき、たまっていたメトロノームの音が一度に鳴ってしまう不具合を修正','YouTubeを音源にしているとき、メトロノームが鳴らなくなったら自動で戻すように。戻らないときは「押して戻す」ボタンが出ます','画面の下のほうの小節を押すと、メニューが画面の外にはみ出してしまう不具合を修正','招待を作るとき・バンドに参加するときに、そのバンドで見せる名前を決められるように。招待した人の画面に参加しているメンバーが並びます','「☰ メニュー → 使い方を見る」から、使い方の動画をアプリの中で見られるように']},
   {d:'2026-10-25',items:['使い始めにGoogleでのログインが必要になりました。スマホ(iPhone・Android)はホーム画面に追加して使います','バンドにも色を付けられるように(バンドの ⋯ → 色を変える)','ホームの次の予定で、本番はオレンジ・スタジオは青に色分け。ホームの初めの並びをオリジナルバンド→近いイベント→次の予定→最近開いた曲に','上のタブを「ホーム / イベント / バンド」に。ホームに次の予定・オリジナルバンド・最近開いた曲・近いイベントが並び、「並べ替え」で出すものを選べて、順番は ⋮⋮ をつかんで変えられます','バンドのタブのコピバンは、次の本番が近い順に','「開発を応援する」を押したとき、OFUSEがどんなサイトか・使える支払い方法を見てから、開くか選べるように','キーボードで操作したときに、いまどこを選んでいるか枠で見えるように。端末で「動きを減らす」をオンにしていると、画面の動きを控えめに','共有コードと招待コードの入口を ☰ メニューの「招待・共有を受け取る」1つにまとめました','☰ メニューに「開発を応援する」を追加(OFUSEで応援できます)','バンドの「⋯ → メンバーを招待」で招待コードを送ると、そのバンドに足した曲がメンバーのアプリにも自動で届くように','最初の使い方の案内を、全体の図から始めて、いまどの画面かが分かる短い流れに。光っているところを自分でタップして進む形に','最初の使い方の案内で、オリジナルバンドがあるかを聞いて、ある人にはオリジナルの段からの開き方も案内するように','曲の画面の共有・印刷・MIDIの読み込みを、曲名の横の「⋯」から開けるように','メトロノームを音源に合わせるとき、Bluetoothイヤホンなどの遅れを端末ごとに補正できるように','絵文字のアイコンを線のアイコンに。曲の画面は構成を上にして、音源とメトロノームは畳めるように。ブロックの複製・削除は「…」の中へ','Googleドライブのリンクの音源を、端末のブラウザデータとして取り込むように','Googleドライブに作るファイルを「コピバン練習ノート」フォルダにまとめて、控えは新しい10個だけ残すように','ドライブから選んだ音源を、メンバーも聴ける共有リンクとして入れられるように','音源の欄から、Googleドライブの音源を選んで入れられるように','バンドとイベントにもメモ(テキスト・写真・録音)を置けるように','テキストメモにコピーボタン。リンクはメモの下から開ける','参考音源URLに、Googleドライブの共有リンクも貼れるように','音源ファイルをドライブに上げるかどうかを、同期の画面で選べるように','Googleで同期していると、曲に入れた音源ファイルもほかの端末で聴けるように','YouTubeの映像を音源の欄に出して、再生バーを広く','音源の欄に「YouTubeで探す」','再生バーの「⋯」をポップアップに','上のタブを「イベント」「バンド」の2つに。曲はバンドの中に並び、バンドのタブから全部の曲を探せるように','上に「バンド」タブを追加。イベントが決まる前でもバンドと曲を作っておけて、あとで「＋ イベントに出る」で入れられるように','何日かあるイベントに対応。本番を1日ずつ足すと一覧に「11/02〜11/03」のように出て、バンドの画面で「出る日」を選べるように','画面の呼び方をそろえました(「セトリ」は曲順のことだけ、「普段の練習」は「オリジナル」に、ファイルのバックアップは「ファイルに書き出す・読み込む」に)','イベント名・バンド名・曲名・ブロック名は、点線のところを押すとその場で変えられるように','曲を作るときに最初のブロックの形を選べるように(よくある形・からっぽ)。ブロックの追加ボタンは、押すとアウトロの手前に入り、長押しでつかむと好きな位置に置けるように','イベントの色分け・一覧の上へのピン留め(イベントの「⋯」)と、出るバンドに星1〜3をつけて「スタジオが近い順・星の多い順・自分で並べる」から並びを選べるように','オリジナルバンドを最初の画面の上の段に。バンドを開くと、スタジオの予定・出るライブ・曲がまとめて見られて、「＋ ライブに出る」でライブも作れるように','バンドごと共有を追加(バンドの画面の「⋯」)。前に受け取った曲がもう一度届くと、同じバンドに入って新しい内容に更新できるように','ヘルプのページを追加。使い方の目次とヘルプで、機能を言葉で探せるように(☰ メニュー →「ヘルプ・機能を探す」)','Googleでログインすると、スマホとPCのデータが自動で同期されるように(☰ メニュー →「Googleで自動バックアップ・同期」)']},
@@ -2886,7 +2893,7 @@ const MIDI_TYPES=[[/大サビ|last ?chorus/i,'D'],[/イントロ|intro/i,'In'],[
 const midiType=n=>(MIDI_TYPES.find(([r])=>r.test(n))||[0,'X'])[1];
 const KEY_MAJ=['C♭','G♭','D♭','A♭','E♭','B♭','F','C','G','D','A','E','B','F#','C#'],KEY_MIN=['A♭','E♭','B♭','F','C','G','D','A','E','B','F#','C#','G#','D#','A#'];
 const keyName=k=>k&&k.sf>=-7&&k.sf<=7?(k.mi?KEY_MIN[k.sf+7]+'m':KEY_MAJ[k.sf+7]):'';
-function midiToSong(m,s){const r1=x=>Math.round(x*10)/10;
+function midiToSong(m,s){const r1=bpm2;
   const tempoAt=tk=>{let b=120;for(const e of m.tempo){if(e.tick>tk)break;b=e.bpm}return b};
   const tsAt=tk=>{let x={n:4,d:4};for(const e of m.ts){if(e.tick>tk)break;x=e}return x};
   // 小節の頭の位置を、拍子の変化に合わせて曲の終わりまで並べる
@@ -2908,10 +2915,10 @@ function midiToSong(m,s){const r1=x=>Math.round(x*10)/10;
     // テンポ: 小節ごとに頭と終わりのテンポを見て、ずっと同じ・急に変わる・だんだん変わるを見分ける
     const st=r1(tempoAt(bars[from].tick));if(st!==sBpm)bl.bpm=String(st);let cur=st,ramp=null;const ramps=[];
     for(let bi=0;bi<bl.bars.length;bi++){const b=bars[from+bi];if(!b)break;const a=r1(tempoAt(b.tick)),e0=r1(tempoAt(b.tick+b.len-1)),nx=r1(tempoAt(b.tick+b.len)),e=Math.abs(nx-e0)<=Math.max(2,e0*0.03)?nx:e0;
-      const inside=m.tempo.some(x=>x.tick>b.tick&&x.tick<b.tick+b.len&&Math.abs(r1(x.bpm)-a)>=0.5);
-      if(inside){if(!ramp)ramp={from:bi,to:bi,a:Math.abs(a-cur)<0.5?cur:a,b:e};else{ramp.to=bi;ramp.b=e}continue}
+      const inside=m.tempo.some(x=>x.tick>b.tick&&x.tick<b.tick+b.len&&Math.abs(r1(x.bpm)-a)>=0.05);
+      if(inside){if(!ramp)ramp={from:bi,to:bi,a:Math.abs(a-cur)<0.05?cur:a,b:e};else{ramp.to=bi;ramp.b=e}continue}
       if(ramp){ramps.push(ramp);cur=ramp.b;ramp=null}
-      if(Math.abs(a-cur)>=0.5){if(bi===0){bl.bpm=String(a)}else ramps.push({from:bi,to:bi,a,b:a});cur=a}}
+      if(Math.abs(a-cur)>=0.05){if(bi===0){bl.bpm=String(a)}else ramps.push({from:bi,to:bi,a,b:a});cur=a}}
     if(ramp)ramps.push(ramp);if(ramps.length)bl.ramps=ramps;
     const kc=m.key.filter(k=>k.tick>0&&barOf(k.tick)>=from&&barOf(k.tick)<=to).pop();if(kc&&keyName(kc)!==s.key)bl.key=keyName(kc);
     return bl});
@@ -3093,7 +3100,7 @@ const ACT={
   rampCancel(){RAMPSEL=null;render()},
   rampEdit(t){const bl=curBlock(),r=bl.ramps[+t.dataset.i];rampModal(bl,r.from,r.to,r)},
   rampDel(t){const bl=curBlock();bl.ramps.splice(+t.dataset.i,1);if(!bl.ramps.length)delete bl.ramps;MS.evKey='';save();render();toast('テンポの変化を消しました')},
-  rampOk(){const a=+$('#rpA').value,b=+$('#rpB').value;if(!(a>=20&&a<=400&&b>=20&&b<=400))return toast('テンポは20〜400で入れてください');const f=RPF;ACT.lbClose();f&&f(Math.round(a),Math.round(b))},
+  rampOk(){const a=+$('#rpA').value,b=+$('#rpB').value;if(!(a>=20&&a<=400&&b>=20&&b<=400))return toast('テンポは20〜400で入れてください');const f=RPF;ACT.lbClose();f&&f(bpm2(a),bpm2(b))},
   barPlay(t){const s=curSong(),bl=curBlock(),bi=+t.dataset.bar;LOOPR=null;LOOPSEL=null;
     if(syncOn(s)){const e=syncEv(s).find(x=>x.bid===bl.id&&x.bar===bi);if(!e)return toast('この小節は音源の位置が分からないので、ここからは流せません');
       PL.loop=null;ctxReady();MS.last=null;M.seek(Math.max(0,e.t-0.05));M.play();render();return}
