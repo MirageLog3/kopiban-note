@@ -214,6 +214,7 @@ input.nameedit:focus{border-bottom:1.5px solid var(--accent);outline:none}
 #pmSeek::-moz-range-thumb,.m-vol input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);border:none}
 .pm-time{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pm-more{font-size:20px;padding:4px 8px}
+.pm-skip{flex:none;padding:6px 6px;font-size:13px;font-weight:600;min-width:42px}
 .url-stat{font-size:12px;margin-top:4px;line-height:1.5}.url-stat:empty{display:none}.url-stat .ok{color:var(--ok);font-weight:600}.url-stat .ng{color:var(--accent)}
 .m-anchor{margin:2px 0 4px;max-width:100%}
 .m-vol{gap:10px}.m-vol label{display:flex;align-items:center;gap:4px;flex:1;min-width:0}.m-vol input[type=range]{flex:1;min-width:60px;height:28px;margin:0;padding:0;border:0;box-shadow:none;-webkit-appearance:none;appearance:none;background:transparent;--p:0%}
@@ -590,7 +591,9 @@ body.dragging-row{user-select:none;-webkit-user-select:none}
   #player{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
   .pl-in{gap:8px;flex-wrap:wrap;align-items:center}
   .pl-name,#pa,#plLoop:empty,#plPick,#plRemove{display:none!important}
-  .pl-mini{display:flex}
+  .pl-mini{display:flex;gap:4px}
+  #player:not(.more) .pm-dur{display:none}
+  .pm-skip{min-width:0;padding:4px 3px;font-size:12px;background:none;border-color:transparent}
   .pl-rate-t{display:none}.pl-rate select{font-size:13px;padding:4px 2px}
   #spWrap{flex-basis:100%}#spWrap iframe{width:100%!important}
   /* ⋯ を押したとき: 1行目は再生バーのまま、2行目に曲名・速さ・差し替え・外す */
@@ -705,7 +708,7 @@ const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function scrBy(a,b){const s=scrEl()||window;if(typeof a==='object'){if(RM()&&a.behavior)a={...a,behavior:'auto'};s.scrollBy(a)}else s.scrollBy(a,b)}
 function scrTo0(){const s=scrEl();if(s)s.scrollTop=0;else window.scrollTo(0,0)}
 const scrY=()=>{const s=scrEl();return s?s.scrollTop:scrollY};
-const APP_VER='12/3 4:12';
+const APP_VER='12/23 17:32';
 function save(){if(DEMO)return;histTrack();clearTimeout(saveT);saveT=setTimeout(()=>idb('kv','readwrite',s=>s.put(S,'state')),250);syncSoon();feedSoon()}
 /* ---------- Googleドライブで同期 ----------
    ログインした人のドライブに「kopiban-note-sync.json」を1つ作って、開いたときに新しいほうを取ってきて、変えたら数秒後に保存する。
@@ -1501,7 +1504,7 @@ function timeBtns(b){const s=curSong()||playerSong();const t=blockTime(s,b),sync
   ${sync&&!preAnchor(s,b)?'':`<button data-act="bMark" data-id="${b.id}" title="今の再生位置をこのブロックの頭にする">${IC('flag')}</button>`}</span>`}
 function initPlayer(){
   $('#player').innerHTML=`<div class="pl-in"><span id="plName" class="pl-name"></span><div id="ytWrap" style="display:none"><div id="yt"></div></div><div id="spWrap" style="display:none"><div id="sp"></div></div><audio id="pa" controls preload="metadata"></audio>
-  <div class="pl-mini"><button class="pm-play" id="pmPlay" data-act="pmPlay" aria-label="再生/一時停止">▶</button>
+  <div class="pl-mini"><button class="pm-skip" data-act="pmSkip" data-d="-10" aria-label="10秒戻す">↺10</button><button class="pm-play" id="pmPlay" data-act="pmPlay" aria-label="再生/一時停止">▶</button><button class="pm-skip" data-act="pmSkip" data-d="10" aria-label="10秒進める">10↻</button>
     <input type="range" id="pmSeek" min="0" max="1000" value="0" aria-label="再生位置"><span class="pm-time" id="pmTime">0:00</span>
     <button class="ghost pm-more" data-act="pmMore" aria-label="その他">⋯</button></div>
   <label class="sub pl-rate"><span class="pl-rate-t">速さ </span><select id="plRate">${[100,90,80,75,70,60,50].map(v=>`<option value="${v/100}">${v}%</option>`).join('')}</select></label>
@@ -1528,7 +1531,7 @@ function initPlayer(){
   sk.addEventListener('input',()=>{dragging=true;skP();const d=M.dur();if(d)$('#pmTime').textContent=fmtS(sk.value/1000*d)});
   sk.addEventListener('change',()=>{const d=M.dur();if(d)M.seek(sk.value/1000*d);dragging=false});
   setInterval(()=>{if(!M.kind||$('#player').style.display==='none')return;const d=M.dur(),t=M.time();
-    $('#pmPlay').textContent=M.paused()?'▶':'⏸';if(!dragging){$('#pmTime').textContent=fmtS(t)+' / '+fmtS(d);sk.value=d&&isFinite(t)?Math.max(0,Math.round(t/d*1000)):0;skP()}},250);
+    $('#pmPlay').textContent=M.paused()?'▶':'⏸';if(!dragging){$('#pmTime').innerHTML=fmtS(t)+'<span class="pm-dur"> / '+fmtS(d)+'</span>';sk.value=d&&isFinite(t)?Math.max(0,Math.round(t/d*1000)):0;skP()}},250);
   a.addEventListener('loadedmetadata',()=>{a.playbackRate=+$('#plRate').value});
   a.addEventListener('timeupdate',onTime);
 }
@@ -2808,6 +2811,7 @@ function wbrize(el){if(!el)return;el.classList.add('bunsetsu');if(!WBRIZE_ON)ret
 const WBRIZE_ON=false;
 /* ---------- お知らせ(更新情報) ---------- 新しいものを上に足していく */
 const NEWS=[
+  {d:'2026-12-23',items:['音源の再生バーに、10秒戻す・10秒進めるボタンを追加']},
   {d:'2026-12-03',items:['テンポを120.5のような小数でも入れられるように','違う拍子から元の拍子に戻るところに、戻った拍子を出すように','16分ハネのメトロノームが、分母が16の拍子で余計な音を鳴らしていたのを修正']},
   {d:'2026-11-09',items:['コピーしたコードを、半音いくつ分か移調して貼り付けられるように','PCでコード入力のキーボードを開いたとき、入力中の小節がキーボードに隠れないように','招待しているバンドで作った曲は「下書き」になり、「メンバーに送る」を押すまでメンバーに届かないように','招待で届いた曲は、自分で書き込んでいなければ、招待した人が直した版に自動で入れ替わるように']},
   {d:'2026-10-26',items:['招待しているバンド・参加しているバンドの画面に、メンバーの表示名が並ぶように','Googleドライブとやりとりできなかったとき(403)に、理由と直し方を出すように','招待で参加したバンドでは、スタジオや本番の予定、出るイベントと曲順も自動で届くように(自分で足した予定はそのまま)','「バンドごと共有」を受け取ったとき、スタジオの予定が入らないことがあったのを修正','☰ メニューに「不具合を報告」を追加。スクショを付けて、作者に直接送れます','招待リンクをスマホのブラウザで開いたとき、招待コードをコピーしてアプリに持っていけるように。「招待・共有を受け取る」に「貼り付け」ボタン','印刷・PDFの「メモ」のチェックを外すと、ブロックのメモの一言も載らないように','iPhone・iPadのアプリで「PDFに保存」を押しても何も起きなかったのを修正。共有の画面から「ファイルに保存」や「プリント」を選べます','印刷・PDFの画面のチェックボックスの並びを整理','ほかのアプリから戻ったとき、たまっていたメトロノームの音が一度に鳴ってしまう不具合を修正','YouTubeを音源にしているとき、メトロノームが鳴らなくなったら自動で戻すように。戻らないときは「押して戻す」ボタンが出ます','画面の下のほうの小節を押すと、メニューが画面の外にはみ出してしまう不具合を修正','招待を作るとき・バンドに参加するときに、そのバンドで見せる名前を決められるように。招待した人の画面に参加しているメンバーが並びます','「☰ メニュー → 使い方を見る」から、使い方の動画をアプリの中で見られるように']},
@@ -3300,6 +3304,7 @@ const ACT={
   lyrTap(t){const s=curSong();if(S.prefs.lyrHide){t.classList.toggle('open');return}
     if(syncOn(s)){const e=syncEv(s).find(x=>x.bid===t.dataset.bid&&x.bar===+t.dataset.bar);if(e){ctxReady();MS.last=null;M.seek(Math.max(0,e.t-0.05));M.play()}}},
   async ctxFix(){await ctxReady();MS.last=null;MS.bad=0;ctxWarn(false);if(!MT.ctx||MT.ctx.state!=='running')toast('戻せませんでした。音源を一度止めて、▶ で再生し直してください')},
+  pmSkip(t){const d=M.dur(),to=Math.max(0,M.time()+(+t.dataset.d));MS.last=null;M.seek(d?Math.min(to,d-0.5):to)},
   pmPlay(){ctxReady();MS.last=null;M.paused()?M.play():M.pause()},
   pmMore(t){const s=curSong(),k=M.kind,nm=k==='audio'&&s&&s.audio?s.audio.name:k==='gd'?'▶ Googleドライブ(参考音源URL)':k==='sp'?'▶ Spotify(参考音源URL)':'▶ YouTube(参考音源URL)';
     popMenu(t,`<div class="sub" style="padding:8px 12px;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nm)}</div><hr>
